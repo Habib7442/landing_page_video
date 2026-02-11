@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import puppeteer from 'puppeteer';
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { generateVoiceover } from '@/lib/tts';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -130,15 +131,15 @@ export async function POST(req: NextRequest) {
                   - vibrant: rich saturated colors (energy/startup)",
                   
                "scenes": [
-                 { "text": "Hook line (max 4 words)", "subtext": "detail (max 6 words)", "timing": 0, "duration": 150 },
-                 { "text": "Brand purpose", "subtext": "detail", "timing": 150, "duration": 150 },
-                 { "text": "Feature 1", "subtext": "detail", "timing": 300, "duration": 150 },
-                 { "text": "Feature 2", "subtext": "detail", "timing": 450, "duration": 150 },
-                 { "text": "Feature 3", "subtext": "detail", "timing": 600, "duration": 150 },
-                 { "text": "Social proof", "subtext": "detail", "timing": 750, "duration": 150 },
-                 { "text": "Emotional hook", "subtext": "detail", "timing": 900, "duration": 150 },
-                 { "text": "Differentiator", "subtext": "detail", "timing": 1050, "duration": 150 },
-                 { "text": "CTA", "subtext": "final push", "timing": 1300, "duration": 180 }
+                 { "text": "Hook line (max 4 words)", "subtext": "detail (max 6 words)", "narration": "One captivating sentence spoken during this scene (8-15 words)", "timing": 0, "duration": 150 },
+                 { "text": "Brand purpose", "subtext": "detail", "narration": "...", "timing": 150, "duration": 150 },
+                 { "text": "Feature 1", "subtext": "detail", "narration": "...", "timing": 300, "duration": 150 },
+                 { "text": "Feature 2", "subtext": "detail", "narration": "...", "timing": 450, "duration": 150 },
+                 { "text": "Feature 3", "subtext": "detail", "narration": "...", "timing": 600, "duration": 150 },
+                 { "text": "Social proof", "subtext": "detail", "narration": "...", "timing": 750, "duration": 150 },
+                 { "text": "Emotional hook", "subtext": "detail", "narration": "...", "timing": 900, "duration": 150 },
+                 { "text": "Differentiator", "subtext": "detail", "narration": "...", "timing": 1050, "duration": 150 },
+                 { "text": "CTA", "subtext": "final push", "narration": "...", "timing": 1300, "duration": 180 }
                ]
             }
             
@@ -148,7 +149,10 @@ export async function POST(req: NextRequest) {
             3. primaryColor and accentColor MUST be valid 6-digit hex codes starting with #
             4. Scene timings must fit within 1500 frames total.
             5. Scene texts: max 4 words. Subtexts: max 6 words.
-            6. Only return raw JSON.
+            6. Each scene's "narration" is spoken aloud by a voiceover. Write like a premium Apple narrator.
+               Narrations must be 8-15 words each, feel cinematic and inspiring, NOT salesy.
+               Together all narrations should tell a cohesive brand story when heard in sequence.
+            7. Only return raw JSON.
         `;
 
         const result = await model.generateContent(prompt);
@@ -156,13 +160,34 @@ export async function POST(req: NextRequest) {
         const text = response.text();
         const videoData = JSON.parse(text.replace(/```json|```/g, '').trim());
 
+        // Generate TTS audio for each scene in parallel
+        let sceneAudioUrls: string[] = [];
+        if (videoData.scenes && videoData.scenes.length > 0) {
+            try {
+                console.log(`Generating TTS for ${videoData.scenes.length} scenes...`);
+                sceneAudioUrls = await Promise.all(
+                    videoData.scenes.map(async (scene: any) => {
+                        if (scene.narration && scene.narration !== "...") {
+                            const audio = await generateVoiceover(scene.narration);
+                            return audio || "";
+                        }
+                        return "";
+                    })
+                );
+                console.log('Per-scene TTS generation complete');
+            } catch (ttsError) {
+                console.error('TTS generation failed (non-fatal):', ttsError);
+            }
+        }
+
         return NextResponse.json({
             success: true,
             videoData: {
                 ...videoData,
                 screenshot: `data:image/jpeg;base64,${fullPageScreenshot}`,
                 logo: metadata.favicon,
-                originalTitle: pageTitle
+                originalTitle: pageTitle,
+                sceneAudioUrls,
             }
         });
 

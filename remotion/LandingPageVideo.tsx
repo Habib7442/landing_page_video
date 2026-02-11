@@ -20,6 +20,8 @@ export const LandingPageVideo: React.FC = () => {
                     accentColor: "#ec4899",
                     screenshot: "",
                     logo: "",
+                    voiceoverAudio: "",
+                    sceneAudioUrls: [],
                     introStyle: "zoom-burst",
                     screenshotStyle: "browser-3d",
                     textStyle: "word-cascade",

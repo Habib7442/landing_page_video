@@ -1,5 +1,7 @@
 import {
     AbsoluteFill,
+    Html5Audio,
+    Sequence,
     interpolate,
     useCurrentFrame,
     useVideoConfig,
@@ -24,6 +26,7 @@ import { IntroScene, ScreenshotScene, OutroScene } from './components/Scenes';
 export const Main: React.FC<MainProps> = (props) => {
     const {
         title, tagline, primaryColor, accentColor, screenshot, logo, scenes,
+        voiceoverAudio, sceneAudioUrls,
         introStyle, screenshotStyle, textStyle, transitionType, backgroundStyle,
         outroStyle, colorMood,
     } = props;
@@ -76,6 +79,29 @@ export const Main: React.FC<MainProps> = (props) => {
         }}>
             {/* =========== LAYER 1: Background =========== */}
             <Background style={backgroundStyle} primaryColor={primaryColor} accentColor={accentColor} colorMood={colorMood} />
+
+            {/* =========== AUDIO: Synced Voiceover Narration =========== */}
+            {sceneAudioUrls && sceneAudioUrls.length > 0 ? (
+                sceneAudioUrls.map((url, i) => {
+                    const scene = safeScenes[i];
+                    if (!url || !scene) return null;
+                    return (
+                        <Sequence key={i} from={scene.timing} durationInFrames={scene.duration}>
+                            <Html5Audio src={url} volume={0.85} />
+                        </Sequence>
+                    );
+                })
+            ) : voiceoverAudio && (
+                <Html5Audio
+                    src={voiceoverAudio}
+                    volume={(f) =>
+                        interpolate(f, [0, 30, durationInFrames - 30, durationInFrames], [0, 0.85, 0.85, 0], {
+                            extrapolateLeft: 'clamp',
+                            extrapolateRight: 'clamp',
+                        })
+                    }
+                />
+            )}
 
             {/* =========== LAYER 2: Scene Transitions =========== */}
             <TransitionSeries>
